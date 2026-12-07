@@ -1,5 +1,7 @@
 #!/bin/bash
 
+set -eux
+
 rm -rf .github
 git commit -a -m "Deleted .github folder"
 
