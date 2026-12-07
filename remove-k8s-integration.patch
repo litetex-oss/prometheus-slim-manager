@@ -1,18 +1,18 @@
 diff --git a/cmd/prometheus/main.go b/cmd/prometheus/main.go
-index 864799cf5..88283db40 100644
+index 299b6c083..27d14e316 100644
 --- a/cmd/prometheus/main.go
 +++ b/cmd/prometheus/main.go
-@@ -55,9 +55,6 @@ import (
- 	toolkit_web "github.com/prometheus/exporter-toolkit/web"
+@@ -56,9 +56,6 @@ import (
  	"go.uber.org/atomic"
  	"go.uber.org/automaxprocs/maxprocs"
+ 	"go.yaml.in/yaml/v2"
 -	"k8s.io/client-go/rest"
 -	"k8s.io/klog"
 -	klogv2 "k8s.io/klog/v2"
  
  	"github.com/prometheus/prometheus/config"
  	"github.com/prometheus/prometheus/discovery"
-@@ -106,24 +103,6 @@ type klogv1Writer struct{}
+@@ -108,24 +105,6 @@ type klogv1Writer struct{}
  // by klog's upstream klogv1/v2 coexistence example:
  // https://github.com/kubernetes/klog/blob/main/examples/coexist_klog_v1_and_v2/coexist_klog_v1_and_v2.go
  func (klogv1Writer) Write(p []byte) (n int, err error) {
@@ -37,7 +37,7 @@ index 864799cf5..88283db40 100644
  	return len(p), nil
  }
  
-@@ -835,12 +814,6 @@ func main() {
+@@ -923,12 +902,6 @@ func main() {
  	noStepSubqueryInterval := &safePromQLNoStepSubqueryInterval{}
  	noStepSubqueryInterval.Set(config.DefaultGlobalConfig.EvaluationInterval)
  
@@ -45,12 +45,12 @@ index 864799cf5..88283db40 100644
 -	klog.SetOutputBySeverity("INFO", klogv1Writer{})
 -	// Avoid duplicate API deprecation warnings (e.g., "v1 Endpoints is deprecated in v1.33+...")
 -	// that can pollute the logs.
--	rest.SetDefaultWarningHandlerWithContext(logging.NewDedupDeprecationWarningLogger())
+-	rest.SetDefaultWarningHandlerWithContext(newDedupDeprecationWarningLogger())
 -
  	modeAppName := "Prometheus Server"
  	mode := "server"
  	if agentMode {
-@@ -885,17 +858,6 @@ func main() {
+@@ -973,17 +946,6 @@ func main() {
  		discoveryManagerNotify  *discovery.Manager
  	)
  
@@ -69,10 +69,10 @@ index 864799cf5..88283db40 100644
  	if err != nil {
  		logger.Error("failed to register service discovery metrics", "err", err)
 diff --git a/cmd/promtool/main.go b/cmd/promtool/main.go
-index 6555ccc6f..b22e5bfcb 100644
+index 22e472150..be51ca4a7 100644
 --- a/cmd/promtool/main.go
 +++ b/cmd/promtool/main.go
-@@ -48,7 +48,6 @@ import (
+@@ -49,7 +49,6 @@ import (
  	"github.com/prometheus/prometheus/config"
  	"github.com/prometheus/prometheus/discovery"
  	"github.com/prometheus/prometheus/discovery/file"
@@ -80,7 +80,7 @@ index 6555ccc6f..b22e5bfcb 100644
  	"github.com/prometheus/prometheus/discovery/targetgroup"
  	"github.com/prometheus/prometheus/model/labels"
  	"github.com/prometheus/prometheus/model/rulefmt"
-@@ -712,10 +711,6 @@ func checkConfig(agentMode bool, filename string, checkSyntaxOnly bool) ([]strin
+@@ -735,10 +734,6 @@ func checkConfig(agentMode bool, filename string, checkSyntaxOnly bool) ([]strin
  
  		for _, c := range scfg.ServiceDiscoveryConfigs {
  			switch c := c.(type) {
@@ -91,62 +91,3 @@ index 6555ccc6f..b22e5bfcb 100644
  			case *file.SDConfig:
  				if checkSyntaxOnly {
  					break
-diff --git a/util/logging/dedupe.go b/util/logging/dedupe.go
-index 9a74278a7..244cd6495 100644
---- a/util/logging/dedupe.go
-+++ b/util/logging/dedupe.go
-@@ -18,9 +18,6 @@ import (
- 	"log/slog"
- 	"sync"
- 	"time"
--
--	"github.com/grafana/regexp"
--	"k8s.io/client-go/rest"
- )
- 
- const (
-@@ -137,44 +134,3 @@ func (d *Deduper) run() {
- 		}
- 	}
- }
--
--// deprecationRegex matches the format of Kubernetes API deprecation warnings:
--// See https://github.com/kubernetes/kubernetes/blob/da663405beb487d66c27a0220ea4073305ae9077/staging/src/k8s.io/apiserver/pkg/endpoints/deprecation/deprecation.go#L117.
--var deprecationRegex = regexp.MustCompile(`\S+ \S+ is deprecated in v\d+\.\d+\+`)
--
--// Even though deprecation warnings should be bounded in number, this safeguard should help prevent leaks.
--const maxDeprecationWarnings = 32
--
--// DedupDeprecationWarningLogger deduplicates Kube API deprecation warnings by message before logging them.
--// Inspired by https://github.com/kubernetes/kubernetes/blob/3edae6c1c49958fd10a708d9cc8c4c9e7f5fb6e8/staging/src/k8s.io/client-go/rest/warnings.go#L113
--type DedupDeprecationWarningLogger struct {
--	logger rest.WarningHandlerWithContext
--	lock   sync.Mutex
--	logged map[string]struct{}
--}
--
--func NewDedupDeprecationWarningLogger() *DedupDeprecationWarningLogger {
--	return &DedupDeprecationWarningLogger{
--		logger: rest.WarningLogger{},
--		logged: make(map[string]struct{}),
--	}
--}
--
--func (w *DedupDeprecationWarningLogger) HandleWarningHeaderWithContext(ctx context.Context, code int, agent, message string) {
--	if code != 299 || message == "" {
--		return
--	}
--
--	w.lock.Lock()
--	defer w.lock.Unlock()
--
--	if _, seen := w.logged[message]; seen {
--		return
--	}
--
--	if deprecationRegex.MatchString(message) && len(w.logged) < maxDeprecationWarnings {
--		w.logged[message] = struct{}{}
--	}
--
--	w.logger.HandleWarningHeaderWithContext(ctx, code, agent, message)
--}
