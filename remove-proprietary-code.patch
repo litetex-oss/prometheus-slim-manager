@@ -1,5 +1,5 @@
 diff --git a/config/config.go b/config/config.go
-index 3c967bf63..176b1dad4 100644
+index 9c0311239..230cc79f6 100644
 --- a/config/config.go
 +++ b/config/config.go
 @@ -34,14 +34,11 @@ import (
@@ -17,7 +17,7 @@ index 3c967bf63..176b1dad4 100644
  )
  
  var (
-@@ -1400,7 +1397,6 @@ type AlertmanagerConfig struct {
+@@ -1403,7 +1400,6 @@ type AlertmanagerConfig struct {
  
  	ServiceDiscoveryConfigs discovery.Configs       `yaml:"-"`
  	HTTPClientConfig        config.HTTPClientConfig `yaml:",inline"`
@@ -25,7 +25,7 @@ index 3c967bf63..176b1dad4 100644
  
  	// The URL scheme to use when talking to Alertmanagers.
  	Scheme string `yaml:"scheme,omitempty"`
-@@ -1438,13 +1434,6 @@ func (c *AlertmanagerConfig) UnmarshalYAML(unmarshal func(any) error) error {
+@@ -1441,13 +1437,6 @@ func (c *AlertmanagerConfig) UnmarshalYAML(unmarshal func(any) error) error {
  		return err
  	}
  
@@ -39,7 +39,7 @@ index 3c967bf63..176b1dad4 100644
  	// Check for users putting URLs in target groups.
  	if len(c.RelabelConfigs) == 0 {
  		if err := checkStaticTargets(c.ServiceDiscoveryConfigs); err != nil {
-@@ -1533,9 +1522,6 @@ type RemoteWriteConfig struct {
+@@ -1539,9 +1528,6 @@ type RemoteWriteConfig struct {
  	HTTPClientConfig config.HTTPClientConfig `yaml:",inline"`
  	QueueConfig      QueueConfig             `yaml:"queue_config,omitempty"`
  	MetadataConfig   MetadataConfig          `yaml:"metadata_config,omitempty"`
@@ -49,7 +49,7 @@ index 3c967bf63..176b1dad4 100644
  
  	// EXPERIMENTAL: Converts native histograms with custom buckets (NHCB) to classic histograms
  	// after applying write_relabel_configs. This enables using NHCB locally (for cheaper storage
-@@ -1609,15 +1595,6 @@ func validateAuthConfigs(c *RemoteWriteConfig) error {
+@@ -1640,15 +1626,6 @@ func validateAuthConfigs(c *RemoteWriteConfig) error {
  	if c.HTTPClientConfig.OAuth2 != nil {
  		authConfigured = append(authConfigured, "oauth2")
  	}
@@ -92,7 +92,7 @@ index 81565b5cf..9cd49a066 100644
  
  	s := &alertmanagerSet{
 diff --git a/storage/remote/client.go b/storage/remote/client.go
-index 8deb80667..dccb95773 100644
+index 56037076e..206536ab2 100644
 --- a/storage/remote/client.go
 +++ b/storage/remote/client.go
 @@ -33,7 +33,6 @@ import (
@@ -112,7 +112,7 @@ index 8deb80667..dccb95773 100644
  )
  
  const (
-@@ -129,9 +126,6 @@ type ClientConfig struct {
+@@ -130,9 +127,6 @@ type ClientConfig struct {
  	URL                   *config_util.URL
  	Timeout               model.Duration
  	HTTPClientConfig      config_util.HTTPClientConfig
@@ -122,7 +122,7 @@ index 8deb80667..dccb95773 100644
  	Headers               map[string]string
  	RetryOnRateLimit      bool
  	WriteProtoMsg         remoteapi.WriteMessageType
-@@ -195,27 +189,6 @@ func NewWriteClient(name string, conf *ClientConfig) (WriteClient, error) {
+@@ -197,27 +191,6 @@ func NewWriteClient(name string, conf *ClientConfig) (WriteClient, error) {
  		t = newInjectHeadersRoundTripper(conf.Headers, t)
  	}
  
@@ -151,11 +151,11 @@ index 8deb80667..dccb95773 100644
  	if conf.WriteProtoMsg != "" {
  		writeProtoMsg = conf.WriteProtoMsg
 diff --git a/storage/remote/write.go b/storage/remote/write.go
-index c526f5e7d..cb635cc20 100644
+index 7ac58d951..33c7c346f 100644
 --- a/storage/remote/write.go
 +++ b/storage/remote/write.go
-@@ -175,9 +175,6 @@ func (rws *WriteStorage) ApplyConfig(conf *config.Config) error {
- 			WriteProtoMsg:    rwConf.ProtobufMessage,
+@@ -202,9 +202,6 @@ func (rws *WriteStorage) ApplyConfig(conf *config.Config) error {
+ 			WriteMode:        rwConf.Mode,
  			Timeout:          rwConf.RemoteTimeout,
  			HTTPClientConfig: rwConf.HTTPClientConfig,
 -			SigV4Config:      rwConf.SigV4Config,
